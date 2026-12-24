@@ -19,3 +19,30 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError): s.save('','2026-12-15')
         with self.assertRaises(ValueError): s.save('A','bad')
         s.db.close()
+
+    def test_persistence(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'tasks.db'
+            s = Store(path)
+            s.save('  Задача  ', '2026-12-24')
+            s.close()
+            s = Store(path)
+            self.assertEqual(s.rows()[0][1:], ('Задача', '2026-12-24', 0))
+            s.close()
+
+    def test_toggle_and_ties(self):
+        s = Store(':memory:')
+        try:
+            s.save('A', '2026-12-24')
+            s.save('B', '2026-12-24')
+            i = s.rows()[0][0]
+            s.toggle(i)
+            self.assertEqual(s.rows()[0][1], 'B')
+            s.toggle(i)
+            self.assertEqual(s.rows()[0][1], 'A')
+            with self.assertRaises(ValueError):
+                s.save('A', '2026-02-30')
+        finally:
+            s.close()

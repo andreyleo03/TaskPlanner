@@ -23,12 +23,15 @@ class Store:
         title = title.strip()
         if not title:
             raise ValueError('Введите название задачи')
-        deadline = date.fromisoformat(deadline).isoformat()
+        deadline = date.fromisoformat(deadline.strip()).isoformat()
         with self.db:
             if task_id is None:
                 self.db.execute('INSERT INTO tasks(title,deadline) VALUES (?,?)', (title,deadline))
             else:
                 self.db.execute('UPDATE tasks SET title=?, deadline=? WHERE id=?', (title,deadline,task_id))
+
+    def close(self):
+        self.db.close()
 
     def rows(self):
         return self.db.execute('SELECT id,title,deadline,done FROM tasks ORDER BY done,deadline,id').fetchall()
@@ -75,10 +78,25 @@ class App:
         self.tree.bind('<<TreeviewSelect>>',self.select)
         ttk.Label(panel,textvariable=self.stats).pack(anchor='w',pady=8)
         self.refresh()
+        self.last_day = date.today()
+        self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.after(60000,self.tick)
 
     def tick(self):
-        self.refresh(); self.root.after(60000,self.tick)
+        if date.today() != self.last_day:
+            self.last_day = date.today()
+            self.refresh() if not self.tree.selection() else self.update_priorities()
+        self.root.after(60000,self.tick)
+
+    def update_priorities(self):
+        # Refresh the list while retaining an unfinished edit.
+        title, deadline = self.title.get(), self.deadline.get()
+        self.refresh(preserve=True)
+        self.root.after_idle(lambda: (self.title.set(title), self.deadline.set(deadline)))
+
+    def close(self):
+        self.store.close()
+        self.root.destroy()
 
     def selected(self):
         ids=self.tree.selection()
@@ -110,7 +128,8 @@ class App:
         if task_id is not None and messagebox.askyesno('Удаление','Удалить задачу?'):
             self.store.delete(task_id); self.refresh()
 
-    def refresh(self):
+    def refresh(self, preserve=False):
+        selected = self.tree.selection() if preserve else ()
         self.tree.delete(*self.tree.get_children())
         rows=self.store.rows(); completed=sum(r[3] for r in rows)
         overdue=sum(priority(r[2],r[3])=='Просрочено' for r in rows)
@@ -118,6 +137,8 @@ class App:
             p=priority(deadline,done); f=self.filter.get()
             if (f=='Активные' and done) or (f=='Завершенные' and not done) or (f=='Просроченные' and p!='Просрочено'): continue
             self.tree.insert('', 'end', iid=str(task_id),values=(title,deadline,p),tags=(p,))
+        if selected and self.tree.exists(selected[0]):
+            self.tree.selection_set(selected[0])
         self.stats.set(f'Всего: {len(rows)} | Активные: {len(rows)-completed} | Выполнено: {completed} | Просрочено: {overdue}')
 
 

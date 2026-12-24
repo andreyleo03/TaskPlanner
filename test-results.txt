@@ -1,8 +1,10 @@
 test_crud (test_app.Tests.test_crud) ... ok
+test_persistence (test_app.Tests.test_persistence) ... ok
 test_priority (test_app.Tests.test_priority) ... ok
+test_toggle_and_ties (test_app.Tests.test_toggle_and_ties) ... ok
 test_validation (test_app.Tests.test_validation) ... ok
 
 ----------------------------------------------------------------------
-Ran 3 tests in 0.003s
+Ran 5 tests in 0.020s
 
 OK
